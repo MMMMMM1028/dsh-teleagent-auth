@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "title": "TeleAgent cloud direct connection",
+    "description": "Experimental direct TeleAgent cloud connection. For first connection or after signing in again, the user must explicitly import credentials while TeleAgent is signed in; TeleAgent need not stay running afterward. This is not a separate OAuth flow, and expired credentials must be imported again. Text streaming, multi-turn chat and tool calls are verified; images and structured output are unsupported."
+  },
+  "panel": {
+    "nav": "TeleAgent connection",
+    "title": "TeleAgent",
+    "experimental": "Experimental · Direct cloud",
+    "description": "Connect directly to the TeleAgent cloud; TeleAgent does not need to stay running after credential import. Text streaming, multi-turn chat and tool calls are verified; images and structured output are unsupported. Private protocol updates may break this integration.",
+    "hint": "For first connection or after signing in again, make sure TeleAgent is signed in, then explicitly click Connect to import local credentials. This is not a separate OAuth flow; expired credentials must be imported again. No password form or URL token import is used.", 
+    "status": "Connection",
+    "disconnected": "Disconnected",
+    "connecting": "Connecting…",
+    "connected": "Connected",
+    "error": "Connection error",
+    "checking": "Checking…",
+    "unavailable": "Status unknown",
+    "account": "Account (masked)",
+    "expires": "Valid until",
+    "unknown": "Not provided",
+    "models": "Available models",
+    "connect": "Connect TeleAgent",
+    "refresh": "Refresh status",
+    "disconnect": "Disconnect",
+    "open": "Open TeleAgent",
+    "test": "Test text",
+    "testLabel": "Fixed test message",
+    "testDefault": "只回复：收到 (Reply only: received)",
+    "testResult": "Test response",
+    "pending": "Working…",
+    "testPending": "Waiting for a text response…",
+    "opened": "Requested TeleAgent to open. Sign in there, then connect.",
+    "timeout": "Service timed out; the operation may still be running. Refresh status shortly.",
+    "invalid": "Unexpected service response. Reload the plugin.",
+    "failure": "Operation failed"
+  }
+}

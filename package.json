@@ -1,0 +1,53 @@
+{
+  "name": "@local/dsh-teleagent-auth",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH native TeleAgent direct-cloud adapter with explicit local-account import (macOS + Windows)",
+  "exports": {
+    ".": "./index.mjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "client.js",
+    "index.mjs",
+    "controller.mjs",
+    "credential-record.mjs",
+    "adapter.mjs",
+    "archive-fs.mjs",
+    "bridge.mjs",
+    "cloud-client.mjs",
+    "cloud-signing.mjs",
+    "platform.mjs",
+    "paste-vision.mjs",
+    "cordis.patch.yml",
+    "README.md",
+    "PROTOCOL-VERIFICATION.md",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "engines": {
+    "dsh": "^0.2.2-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "darwin",
+        "win32"
+      ]
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-cordis-client-runner"
+      ]
+    }
+  }
+}

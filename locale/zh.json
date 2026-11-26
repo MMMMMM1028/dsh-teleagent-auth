@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "title": "TeleAgent 云端直连",
+    "description": "实验性 TeleAgent 云端直连。首次连接或重新登录后需在 TeleAgent 已登录时由用户点击连接导入凭据；导入后无需 TeleAgent 常驻。这不是独立 OAuth，凭据到期需重新导入。已验证文本流式、多轮和工具调用；不支持图片或结构化输出。"
+  },
+  "panel": {
+    "nav": "TeleAgent 连接",
+    "title": "TeleAgent",
+    "experimental": "实验性 · 云端直连",
+    "description": "直连 TeleAgent 云端；导入凭据后无需 TeleAgent 常驻。已验证文本流式、多轮和工具调用；不支持图片或结构化输出。私有协议更新可能导致连接失效。",
+    "hint": "首次连接或重新登录后，请先确认 TeleAgent 已登录，再由你点击连接导入本机凭据。这不是独立 OAuth；凭据到期后需重新导入。不会索取密码，也不接受从 URL 导入 token。", 
+    "status": "连接状态",
+    "disconnected": "未连接",
+    "connecting": "连接中…",
+    "connected": "已连接",
+    "error": "连接异常",
+    "checking": "检查中…",
+    "unavailable": "状态未知",
+    "account": "账号（已脱敏）",
+    "expires": "有效期至",
+    "unknown": "未提供",
+    "models": "可用模型",
+    "connect": "连接 TeleAgent",
+    "refresh": "刷新状态",
+    "disconnect": "断开连接",
+    "open": "打开 TeleAgent",
+    "test": "测试文本",
+    "testLabel": "固定测试消息",
+    "testDefault": "只回复：收到",
+    "testResult": "测试回复",
+    "pending": "正在处理…",
+    "testPending": "正在等待文本回复…",
+    "opened": "已请求打开 TeleAgent，请在应用中完成登录后连接。",
+    "timeout": "服务响应超时；操作可能仍在执行，请稍后刷新状态。",
+    "invalid": "服务响应格式不匹配，请重新加载插件。",
+    "failure": "操作失败"
+  }
+}
