@@ -1,5 +1,18 @@
 # DSH TeleAgent Direct Auth
 
+> 非官方、实验性第三方集成，与 TeleAgent 或 DSH 官方无隶属关系。请遵守相关服务条款，使用自己的已授权账号；不保证私有云接口长期兼容。
+
+## Windows 下载与安装
+
+1. 安装支持 `dsh ^0.2.2-rc.5` 的 DSH，以及 TeleAgent 3.1.1 或更新版本，并在 Windows 本机登录 TeleAgent。
+2. 在 [Releases](https://github.com/ww910231-hub/dsh-teleagent-auth/releases) 下载插件 `.tgz` 安装包；也可直接下载仓库内的 [v0.5.0 安装包](https://github.com/ww910231-hub/dsh-teleagent-auth/raw/refs/heads/main/downloads/local-dsh-teleagent-auth-0.5.0.tgz)。不需要 Git 或编译环境。
+3. 在 Windows 的 DSH 对话中说“请安装这个本地插件包”，并提供下载后的 `.tgz` 完整路径，让 DSH 使用插件管理器安装。不要仅解压后复制进程序目录。
+4. 安装后按 DSH 提示重启，进入“设置 → TeleAgent 连接”，由你点击连接，导入 Windows 本机的登录凭据。安装包不含发布者账号凭据。
+5. 在同一面板可选择上下文长度 200K / 400K / 600K / 800K / 1M，点击保存；输出预算仍为 65536。
+
+如果 TeleAgent 安装在非标准位置，请参考下方 `appDir` 配置。
+
+
 把本机 TeleAgent 已登录账号显式导入 DSH，并通过 DSH 原生 LLM adapter 直接调用 TeleAgent 云端模型。
 
 ## 贴图识别（pasteVision）
