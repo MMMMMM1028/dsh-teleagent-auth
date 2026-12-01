@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-teleagent-auth",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "DSH native TeleAgent direct-cloud adapter with explicit local-account import (macOS + Windows)",
@@ -22,6 +22,7 @@
     "cloud-client.mjs",
     "cloud-signing.mjs",
     "platform.mjs",
+    "model-catalog.mjs",
     "paste-vision.mjs",
     "cordis.patch.yml",
     "README.md",

@@ -1,5 +1,10 @@
 export const PROVIDER = 'teleagent-direct';
 export const MODEL_IDS = Object.freeze(['chat-pro', 'chat-flagship', 'chat-flash']);
+// Dynamic catalog hook: when the caller (index.mjs) supplies listModels, the
+// adapter serves TA's server-pushed model-catalog.json instead of the frozen
+// MODEL_IDS/MODEL_INFO snapshot. resolveModel accepts anything the live
+// catalog lists, so new TA models (e.g. frontier previews) work without a
+// plugin release; MODEL_* remains the offline fallback.
 // Match the installed TA catalog's output budget; explicit caller limits still win.
 const DEFAULT_MAX_TOKENS = 65536;
 // TA 客户端「上下文长度」的五个档位（main-cgNTJRhd.js: Pde=[2e5,4e5,6e5,8e5,1e6]），
@@ -122,10 +127,37 @@ function finishReason(value) {
   return { kind: 'stop' };
 }
 
-export function createTeleAgentAdapter({ controller, createClient, contextLength, attributionHeaders = () => ({}), onWarning = () => {} }) {
+export function createTeleAgentAdapter({ controller, createClient, contextLength, listModels, attributionHeaders = () => ({}), onWarning = () => {} }) {
   if (!controller || typeof createClient !== 'function') throw new TypeError('controller and createClient are required');
   // 非法/缺省 config 在这里统一回退默认档；调用方无需预校验。
   const contextWindow = resolveContextLength(contextLength);
+  // Resolve the model table: caller-injected dynamic catalog first, frozen snapshot as fallback.
+  const dynamicModels = typeof listModels === 'function'
+    ? async () => (await listModels()).map(m => ({ info: normalizeModelInfo(m), ids: m.id }))
+    : null;
+  function normalizeModelInfo(model) {
+    return {
+      provider: PROVIDER,
+      id: model.id,
+      name: model.name || model.id,
+      description: model.description || 'TeleAgent 云端直连（实验）',
+      inputModalities: Object.freeze(['text']),
+      // Per-model limits from TA's pushed catalog (fallbacks match the
+      // frozen snapshot so offline behavior is unchanged).
+      catalogOutput: Number.isFinite(model.output) && model.output > 0 ? model.output : DEFAULT_MAX_TOKENS,
+      catalogContext: Number.isFinite(model.context) && model.context > 0 ? model.context : DEFAULT_CONTEXT_LENGTH,
+    };
+  }
+  async function modelInfoFor(model) {
+    // Live catalog first: TA's own pushed limits are authoritative for every
+    // model, including the presets. STATIC MODEL_INFO is only the offline
+    // fallback (signed out / cache unreadable) with snapshot limits.
+    if (dynamicModels) {
+      for (const { info } of await dynamicModels()) if (info.id === model) return info;
+    }
+    if (MODEL_INFO[model]) return { ...MODEL_INFO[model], catalogOutput: DEFAULT_MAX_TOKENS, catalogContext: DEFAULT_CONTEXT_LENGTH };
+    return null;
+  }
   return {
     providerInfo(provider) { return { id: provider, name: 'TeleAgent direct' }; },
     providerRetryPolicy() { return undefined; },
@@ -135,18 +167,31 @@ export function createTeleAgentAdapter({ controller, createClient, contextLength
       return { model: await this.resolveModel(provider, model, signal), stream: options => this.stream(options) };
     },
     async listModels(provider) {
-      return controller.status().state === 'connected'
-        ? MODEL_IDS.map(id => ({ ...MODEL_INFO[id], provider }))
-        : [];
+      if (controller.status().state !== 'connected') return [];
+      if (dynamicModels) {
+        const infos = (await dynamicModels()).map(({ info }) => ({ ...info, provider }));
+        if (infos.length > 0) return infos;
+      }
+      return MODEL_IDS.map(id => ({ ...MODEL_INFO[id], provider }));
     },
     async resolveModel(provider, model) {
-      if (!MODEL_INFO[model]) throw new Error(`Unknown TeleAgent model: ${model}`);
+      const info = await modelInfoFor(model);
+      if (!info) throw new Error(`Unknown TeleAgent model: ${model}`);
       if (controller.status().state !== 'connected') throw new Error('TeleAgent account is not connected');
-      return { ...MODEL_INFO[model], provider, context: { contextWindow }, defaultMaxTokens: DEFAULT_MAX_TOKENS };
+      // A user-selected tier (config contextLength) beats the catalog value:
+      // it is an explicit choice and the server accepts more than it declares
+      // (845K was accepted against a declared 400K). Without an explicit
+      // choice, each model uses its own catalog context.
+      // The catalog context is used verbatim: 1024000 (xing4.1) is NOT one of
+      // the five user tiers, so tier validation must not touch it — only the
+      // user's own config goes through resolveContextLength.
+      const modelContext = contextLength !== undefined ? contextWindow : (Math.max(0, Math.trunc(info.catalogContext)) || DEFAULT_CONTEXT_LENGTH);
+      return { ...info, provider, context: { contextWindow: modelContext }, defaultMaxTokens: info.catalogOutput };
     },
     stream(options) { return this.generate(options); },
     async *generate(options) {
-      if (options.provider !== PROVIDER || !MODEL_INFO[options.model]) throw new Error('Unknown TeleAgent route');
+      if (options.provider !== PROVIDER) throw new Error('Unknown TeleAgent route');
+      if (!(await modelInfoFor(options.model))) throw new Error('Unknown TeleAgent route');
       if (options.reasoningEffort !== undefined) throw new Error('TeleAgent direct route does not expose reasoning effort controls');
       const requestHeaders = attributionHeaders();
       if (!requestHeaders || typeof requestHeaders !== 'object') throw new Error('Harness attribution headers unavailable');
@@ -155,7 +200,7 @@ export function createTeleAgentAdapter({ controller, createClient, contextLength
         model: options.model,
         messages: toCloudMessages(options),
         tools: toCloudTools(options.tools),
-        maxTokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
+        maxTokens: options.maxTokens ?? (await modelInfoFor(options.model))?.catalogOutput ?? DEFAULT_MAX_TOKENS,
         temperature: options.temperature,
         stop: options.stop,
         signal: options.signal,

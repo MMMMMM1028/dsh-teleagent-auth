@@ -84,9 +84,19 @@ function unwrap(root) {
   return root?.data && typeof root.data === 'object' && !Array.isArray(root.data) ? root.data : root;
 }
 
-function bodyFrom(options, stream) {
+/** Resolve the allowed model set for one request: the injected live catalog
+ * first, the frozen snapshot as offline fallback.
+ * @param {Set<string>|Function} allowedModels Static set or async () => iterable.
+ * @returns {Promise<Set<string>>}
+ */
+async function effectiveModels(allowedModels) {
+  const resolved = typeof allowedModels === 'function' ? await allowedModels() : allowedModels;
+  return resolved && typeof resolved[Symbol.iterator] === 'function' && [...resolved].length > 0 ? new Set(resolved) : MODELS;
+}
+
+async function bodyFrom(options, stream, models) {
   if (!options || typeof options !== 'object') throw new CloudError('Request options are required');
-  if (!MODELS.has(options.model)) throw new CloudError('Unsupported cloud model');
+  if (!models.has(options.model)) throw new CloudError('Unsupported cloud model');
   if (!Array.isArray(options.messages) || options.messages.length === 0) throw new CloudError('Messages are required');
   const out = { model: options.model, messages: options.messages, stream };
   const fields = [['tools', 'tools'], ['toolChoice', 'tool_choice'], ['tool_choice', 'tool_choice'],
@@ -200,14 +210,14 @@ export function httpsFetch(url, { method = 'GET', headers = {}, body, signal } =
   });
 }
 
-export function createCloudClient({ authProvider, metadataProvider, fetchImpl = httpsFetch, headers = {}, env = process.env } = {}) {
+export function createCloudClient({ authProvider, metadataProvider, fetchImpl = httpsFetch, headers = {}, env = process.env, allowedModels } = {}) {
   const readMetadata = metadataProvider || (options => readCloudMetadata({ ...options, env }));
   if (typeof authProvider !== 'function') throw new TypeError('authProvider is required');
   if (typeof readMetadata !== 'function' || typeof fetchImpl !== 'function') throw new TypeError('Invalid cloud client provider');
   if (!headers || typeof headers !== 'object' || Array.isArray(headers)) throw new TypeError('headers must be an object');
   async function request(options, stream) {
     const [auth, metadata] = await Promise.all([authProvider(), readMetadata()]);
-    const body = bodyFrom(options, stream);
+    const body = await bodyFrom(options, stream, await effectiveModels(allowedModels));
     const wireHeaders = {
       ...headers,
       'Content-Type': 'application/json', Authorization: `Bearer ${metadata.applicationKey}`,

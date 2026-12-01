@@ -1,18 +1,5 @@
 # DSH TeleAgent Direct Auth
 
-> 非官方、实验性第三方集成，与 TeleAgent 或 DSH 官方无隶属关系。请遵守相关服务条款，使用自己的已授权账号；不保证私有云接口长期兼容。
-
-## Windows 下载与安装
-
-1. 安装支持 `dsh ^0.2.2-rc.5` 的 DSH，以及 TeleAgent 3.1.1 或更新版本，并在 Windows 本机登录 TeleAgent。
-2. 在 [Releases](https://github.com/ww910231-hub/dsh-teleagent-auth/releases) 下载插件 `.tgz` 安装包；也可直接下载仓库内的 [v0.5.0 安装包](https://github.com/ww910231-hub/dsh-teleagent-auth/raw/refs/heads/main/downloads/local-dsh-teleagent-auth-0.5.0.tgz)。不需要 Git 或编译环境。
-3. 在 Windows 的 DSH 对话中说“请安装这个本地插件包”，并提供下载后的 `.tgz` 完整路径，让 DSH 使用插件管理器安装。不要仅解压后复制进程序目录。
-4. 安装后按 DSH 提示重启，进入“设置 → TeleAgent 连接”，由你点击连接，导入 Windows 本机的登录凭据。安装包不含发布者账号凭据。
-5. 在同一面板可选择上下文长度 200K / 400K / 600K / 800K / 1M，点击保存；输出预算仍为 65536。
-
-如果 TeleAgent 安装在非标准位置，请参考下方 `appDir` 配置。
-
-
 把本机 TeleAgent 已登录账号显式导入 DSH，并通过 DSH 原生 LLM adapter 直接调用 TeleAgent 云端模型。
 
 ## 贴图识别（pasteVision）
@@ -65,21 +52,25 @@ TeleAgent 未装在标准路径时（例如 `D:\DevelopSoftware\Teleagent`），
 ## 模型与能力
 
 - provider：`teleagent-direct`
-- 对 DSH 展示并逐一实测通过：`chat-pro`（TA「智能」，TA 默认档）、`chat-flagship`（TA「旗舰」）、`chat-flash`（TA「极速」）
-- 真实协议验证：SSE 流式、多轮上下文、工具调用与工具结果续轮
+- 预置三模型已逐一实测通过：`chat-pro`（TA「智能」，TA 默认档）、`chat-flagship`（TA「旗舰」）、`chat-flash`（TA「极速」）
+- **模型目录是动态的**（v0.6.0 起）：插件读取 TA 下发的模型目录缓存 `<数据目录>/users/<账号>/model-catalog.json`，TA 上新模型（如 frontier 组的 `xing4.1-preview`）会自动出现在 DSH 的模型列表，无需改插件。目录读取不到时回退三模型快照。新模型首次使用前建议先在 TA 客户端里触发一次目录刷新（打开模型选择页即可）
+- 真实协议验证：SSE 流式、多轮上下文、工具调用与工具结果续轮；`xing4.1-preview` 已真实调用验证（2026-12-01）
 - 不支持：图片输入、结构化输出
 
 ### 上下文长度（contextLength）
 
-与 TA 客户端「设置 → 上下文长度」同构的档位配置，默认 `400000`（TA 出厂默认档）。可选值与 TA 完全一致的五档：
+与 TA 客户端「设置 → 上下文长度」同构的配置。**v0.7.0 起默认 `auto`（跟随目录）**：每个模型使用 TA 下发 `model-catalog.json` 里各自的限额（`chat-*` 为 400K/输出 64K，`xing4.1-preview` 为 1M/输出 128K）。也可以显式选定固定档位，可选值与 TA 完全一致的五档：
 
 | 值 | 档位 |
 |---|---|
+| `auto` | 自动（每个模型用目录里自己的限额，**默认**） |
 | `200000` | 200K |
-| `400000` | 400K（默认） |
+| `400000` | 400K |
 | `600000` | 600K |
 | `800000` | 800K |
-| `1000000` | 1M |
+| `1000000` | 1M（目录声明 1024000 的模型不受五档约束，按原值） |
+
+固定档位对**所有模型统一生效**且优先于目录值（服务端实测接受量大于声明值）；`auto` 则让各模型用各自的真实容量。最大输出同理来自目录（显式指定 maxTokens 的请求不受影响）。该值只影响 DSH 侧压缩调度与模型元数据，不改变云端实际接受量。
 
 - **作用范围**：设置 adapter 对 DSH 声明的 `contextWindow`，不进入本插件云端请求体；实际压缩策略由所用上下文管理组件决定，不保证与 TA 客户端相同，也不代表服务端容量保证。
 - **输出上限不随档位变化**：`defaultMaxTokens` 固定 65536（依据本机 TA 缓存目录的 `limits.output`）；显式 caller 限制仍优先生效。

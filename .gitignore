@@ -1,0 +1,6 @@
+# 内部开发工具，不对外发布
+node_modules/
+.DS_Store
+*.tgz
+*.log
+.bak

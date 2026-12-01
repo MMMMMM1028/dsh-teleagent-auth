@@ -1,10 +1,13 @@
 import { readLocalCredential, credentialInfo } from './bridge.mjs';
 import { createCloudClient, readCloudMetadata } from './cloud-client.mjs';
+import { readModelCatalogSafe } from './model-catalog.mjs';
 
 export const KEY_REF = 'DSH_TELEAGENT_BRIDGE_API_KEY';
 export const GRANT_KEY = 'teleagent-auth/account';
 const ROUTE = 'teleagent';
-const MODELS = ['chat-pro', 'chat-flagship', 'chat-flash'];
+const FALLBACK_MODELS = ['chat-pro', 'chat-flagship', 'chat-flash'];
+// The status model list comes from TA's server-pushed model-catalog.json when
+// readable; the frozen snapshot is only the signed-out/fresh-install fallback.
 const CAPABILITIES = Object.freeze({ text: true, streaming: true, tools: true, images: false, structuredOutput: false });
 
 function safeError(error) {
@@ -39,6 +42,7 @@ export function createController(ctx, config = {}, deps = {}) {
   // folded into the resolver env by index.mjs; the credential and metadata
   // paths below must see the same override the archive resolver does.
   const resolverEnv = () => (typeof deps.resolverEnv === 'function' ? deps.resolverEnv() : process.env);
+  // Catalog reads are injectable for tests; production reads TA's pushed cache.
   const makeClient = deps.createClient || (options => createCloudClient(options));
   const onChange = deps.onChange || (() => {});
   const diagnostics = deps.diagnostics || (() => {});
@@ -46,6 +50,8 @@ export function createController(ctx, config = {}, deps = {}) {
   const toCredentialRecord = deps.toCredentialRecord || (payload => ({ kind: 'grant', payload }));
   let credential = null;
   let account = null;
+  // Live model ids from TA's pushed catalog; refreshed on every successful connect.
+  let modelIds = [...FALLBACK_MODELS];
   let client = null;
   let state = 'disconnected';
   let error = null;
@@ -64,7 +70,7 @@ export function createController(ctx, config = {}, deps = {}) {
       invalidate(); credential = null; client = null; state = 'error'; error = 'TeleAgent 登录已过期，请重新导入。';
     }
     return {
-      state, account: account ? { ...account } : null, models: state === 'connected' ? [...MODELS] : [], error,
+      state, account: account ? { ...account } : null, models: state === 'connected' ? [...modelIds] : [], error,
       mode: 'direct', provider: 'teleagent-direct', capabilities: { ...CAPABILITIES },
     };
   }
@@ -112,7 +118,9 @@ export function createController(ctx, config = {}, deps = {}) {
       if (expectedGeneration !== generation || disposed) return status();
       credential = { token: candidate.token, deviceId: candidate.deviceId, installId: candidate.installId };
       account = info;
-      client = makeClient({ authProvider: getCredential });
+      client = makeClient({ authProvider: getCredential, allowedModels: () => [...modelIds] });
+      try { modelIds = (await (deps.readModelCatalogSafe || readModelCatalogSafe)({ env: resolverEnv() })).models.map(m => m.id); }
+      catch { modelIds = [...FALLBACK_MODELS]; }
       state = 'connected'; error = null; notify();
       return status();
     } finally { operation.release(); }

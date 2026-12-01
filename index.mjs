@@ -3,6 +3,7 @@ import { createCloudClient } from './cloud-client.mjs';
 import { createTeleAgentAdapter, PROVIDER, CONTEXT_LENGTH_TIERS, resolveContextLength } from './adapter.mjs';
 import { createGrantRecord } from './credential-record.mjs';
 import { createPasteVision } from './paste-vision.mjs';
+import { readModelCatalogSafe } from './model-catalog.mjs';
 import { openTeleagentApp } from './platform.mjs';
 import { createRequire } from 'node:module';
 
@@ -12,16 +13,25 @@ const CHANNEL = '/dsh-teleagent-auth';
 
 export function contextSettings(ctx, config = {}) {
   return {
-    read() { return { contextLength: resolveContextLength(config.contextLength) }; },
+    // `auto` means no explicit tier: each model then uses its own catalog
+    // context (chat-* 400K, frontier models their pushed value). An explicit
+    // saved tier keeps winning over the catalog for every model.
+    read() { return { contextLength: CONTEXT_LENGTH_TIERS.includes(config.contextLength) ? config.contextLength : 'auto' }; },
     async save(payload) {
-      if (!payload || !CONTEXT_LENGTH_TIERS.includes(payload.contextLength) || Object.keys(payload).some(key => key !== 'contextLength')) {
+      const value = payload?.contextLength;
+      const valid = value === 'auto' || CONTEXT_LENGTH_TIERS.includes(value);
+      if (!payload || !valid || Object.keys(payload).some(key => key !== 'contextLength')) {
         throw new Error('Invalid context length');
       }
       const entry = ctx.fiber?.entry;
       const editor = ctx.get?.('configEditor');
       if (entry === undefined || editor === undefined) throw new Error('Configuration cannot be saved in this profile');
-      await editor.edit(entry, current => ({ ...current, contextLength: payload.contextLength }));
-      return { contextLength: payload.contextLength };
+      await editor.edit(entry, current => {
+        const next = { ...current };
+        if (value === 'auto') delete next.contextLength; else next.contextLength = value;
+        return next;
+      });
+      return { contextLength: value };
     },
   };
 }
@@ -90,6 +100,14 @@ export function apply(ctx, config = {}) {
   // env here and wins over both the process env and standard locations.
   const appDir = typeof config.appDir === 'string' ? config.appDir.trim() : '';
   const resolverEnv = appDir ? { ...process.env, TELEAGENT_APP_DIR: appDir } : process.env;
+  // Live model catalog: TA pushes its model list to
+  // <dataRoot>/users/<owner>/model-catalog.json; serving models from there
+  // keeps new TA models (frontier previews etc.) available without a plugin
+  // release. Safe wrapper falls back to the frozen three-model snapshot when
+  // the cache is unreadable (signed out / fresh install).
+  const liveModels = async () => (await readModelCatalogSafe({ env: resolverEnv })).models;
+  const listModels = () => controller.status().state === 'connected' ? liveModels() : Promise.resolve([]);
+  const allowedModels = () => controller.status().state === 'connected' ? liveModels().then(ms => ms.map(m => m.id)) : ['chat-pro', 'chat-flagship', 'chat-flash'];
   const controller = createController(ctx, config, {
     resolverEnv: () => resolverEnv,
     createClient: options => createCloudClient({ ...options, env: resolverEnv, headers: requestAttributionHeaders() }),
@@ -108,7 +126,8 @@ export function apply(ctx, config = {}) {
   const adapter = createTeleAgentAdapter({
     controller,
     contextLength: config.contextLength,
-    createClient: options => createCloudClient({ ...options, env: resolverEnv }),
+    listModels,
+    createClient: options => createCloudClient({ ...options, env: resolverEnv, allowedModels }),
     attributionHeaders: requestAttributionHeaders,
     onWarning: error => ctx.logger.warn('teleagent-direct request failed: %s', error?.code || error?.name || 'UNKNOWN'),
   });

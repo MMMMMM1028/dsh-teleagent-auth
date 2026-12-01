@@ -17,8 +17,8 @@ window.__ModuleLoader__.load({
         account: '账号（已脱敏）', expires: '有效期至', unknown: '未提供', models: '可用模型',
         connect: '连接 TeleAgent', refresh: '刷新状态', disconnect: '断开连接', open: '打开 TeleAgent', test: '测试文本',
         testLabel: '固定测试消息', testDefault: '只回复：收到', testResult: '测试回复',
-        context: '上下文长度（tokens）', contextCurrent: '当前已保存', contextSelected: '选择长度', contextDefault: '默认', contextSave: '保存上下文长度',
-        contextHelp: '仅设置客户端上下文预算，不保证服务端支持该长度；最大输出仍为 65536 tokens。保存会重启插件，稍后可刷新状态确认；不会立即更改已有请求。',
+        context: '上下文长度（tokens）', contextCurrent: '当前已保存', contextSelected: '选择长度', contextDefault: '默认', contextSave: '保存上下文长度', contextAuto: '自动（跟随目录）',
+        contextHelp: '选择“自动”时，各模型使用 TA 下发目录里各自的上下文与输出上限（如 Xing4.1 1M/128K）；选定固定档位则对所有模型生效并优先于目录。此值只影响客户端压缩调度，不保证服务端支持；保存会重启插件。',
         contextSaved: '上下文长度已保存。插件正在重新加载，请稍后刷新状态确认；已有请求不会立即应用此更改。',
         pending: '正在处理…', testPending: '正在等待文本回复…', opened: '已请求打开 TeleAgent，请在应用中完成登录后连接。',
         timeout: '服务响应超时；操作可能仍在执行，请稍后刷新状态。', invalid: '服务响应格式不匹配，请重新加载插件。', failure: '操作失败',
@@ -31,8 +31,8 @@ window.__ModuleLoader__.load({
         account: 'Account (masked)', expires: 'Valid until', unknown: 'Not provided', models: 'Available models',
         connect: 'Connect TeleAgent', refresh: 'Refresh status', disconnect: 'Disconnect', open: 'Open TeleAgent', test: 'Test text',
         testLabel: 'Fixed test message', testDefault: '只回复：收到 (Reply only: received)', testResult: 'Test response',
-        context: 'Context length (tokens)', contextCurrent: 'Currently saved', contextSelected: 'Select length', contextDefault: 'default', contextSave: 'Save context length',
-        contextHelp: 'Sets the client context budget only, not a server-side guarantee; maximum output remains 65536 tokens. Saving restarts the plugin. Refresh status shortly to confirm; existing requests do not change immediately.',
+        context: 'Context length (tokens)', contextCurrent: 'Currently saved', contextSelected: 'Select length', contextDefault: 'default', contextSave: 'Save context length', contextAuto: 'Auto (follow catalog)',
+        contextHelp: 'On Auto, each model uses its own catalog context and output limits (e.g. Xing4.1 1M/128K); a fixed tier applies to all models and wins over the catalog. Budget value only; not a server-side guarantee. Saving restarts the plugin.',
         contextSaved: 'Context length saved. The plugin is reloading; refresh status shortly to confirm. Existing requests do not apply this change immediately.',
         pending: 'Working…', testPending: 'Waiting for a text response…', opened: 'Requested TeleAgent to open. Sign in there, then connect.',
         timeout: 'Service timed out; the operation may still be running. Refresh status shortly.', invalid: 'Unexpected service response. Reload the plugin.', failure: 'Operation failed',
@@ -94,7 +94,7 @@ window.__ModuleLoader__.load({
             if (!value || typeof value !== 'object') throw new Error(t('invalid'));
             if (['status', 'connect', 'disconnect'].includes(endpoint) && !['disconnected', 'connecting', 'connected', 'error'].includes(value.state)) throw new Error(t('invalid'));
             if (endpoint === 'test' && typeof value.text !== 'string') throw new Error(t('invalid'));
-            if (['context', 'save-context'].includes(endpoint) && !CONTEXT_LENGTHS.includes(value.contextLength)) throw new Error(t('invalid'));
+            if (['context', 'save-context'].includes(endpoint) && value.contextLength !== 'auto' && !CONTEXT_LENGTHS.includes(value.contextLength)) throw new Error(t('invalid'));
             return value;
           } finally { clearTimeout(timer); }
         }
@@ -182,18 +182,19 @@ window.__ModuleLoader__.load({
               h('p', { className: 'ta-copy' }, t('hint')),
               h('div', { className: 'ta-context', role: 'group', 'aria-label': t('context') },
                 h('h4', null, t('context')),
-                h('p', { className: 'ta-copy', role: 'status' }, t('contextCurrent') + ': ' + (currentContext === null ? t('unavailable') : String(currentContext))),
+                h('p', { className: 'ta-copy', role: 'status' }, t('contextCurrent') + ': ' + (currentContext === null ? t('unavailable') : (currentContext === 'auto' ? t('contextAuto') : String(currentContext)))),
                 h('div', { className: 'ta-actions' },
                   h('label', { className: 'ta-actions' }, t('contextSelected'),
                     h('select', {
                       className: 'ta-select', value: selectedContext, disabled: busy || currentContext === null,
                       onChange: (event) => {
-                        const length = Number(event.target.value);
-                        if (!CONTEXT_LENGTHS.includes(length)) return;
+                        const raw = event.target.value;
+                        const length = raw === 'auto' ? 'auto' : Number(raw);
+                        if (length !== 'auto' && !CONTEXT_LENGTHS.includes(length)) return;
                         contextDirty.current = true;
                         setSelectedContext(length);
                       },
-                    }, CONTEXT_LENGTHS.map((length) => h('option', { key: length, value: length }, String(length) + (length === DEFAULT_CONTEXT_LENGTH ? ' (' + t('contextDefault') + ')' : ''))))),
+                    }, [{ value: 'auto', label: t('contextAuto') }, ...CONTEXT_LENGTHS.map((length) => ({ value: length, label: String(length) + (length === DEFAULT_CONTEXT_LENGTH ? ' (' + t('contextDefault') + ')' : '') }))].map(({ value, label }) => h('option', { key: value, value: value }, label)))),
                   h('button', {
                     type: 'button', className: 'ta-button',
                     disabled: busy || currentContext === null || selectedContext === currentContext,
