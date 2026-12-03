@@ -1,5 +1,10 @@
 # 变更记录 / CHANGELOG
 
+## 0.7.1（2026-12-03）
+
+- inject 移除 connection 服务依赖：TUI 等无客户端连接服务的 profile 不再停在 PENDING，插件可正常激活
+- connection 在插件中本就只有一处可选使用（ctx.connection?.requestRejection，缺服务回退 403），移除后桌面/Web 行为不变
+
 ## 0.7.0（2026-12-01）
 
 - 各模型限额改为按 TA 下发目录动态配置：xing4.1-preview 上下文 1M / 输出 128K，其余 400K / 64K

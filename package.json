@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-teleagent-auth",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "description": "DSH native TeleAgent direct-cloud adapter with explicit local-account import (macOS + Windows)",

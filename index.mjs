@@ -8,7 +8,7 @@ import { openTeleagentApp } from './platform.mjs';
 import { createRequire } from 'node:module';
 
 export const name = 'teleagent-auth';
-export const inject = ['connection', 'credentials', 'webServer', 'settings', 'llm'];
+export const inject = ['credentials', 'webServer', 'settings', 'llm'];
 const CHANNEL = '/dsh-teleagent-auth';
 
 export function contextSettings(ctx, config = {}) {
